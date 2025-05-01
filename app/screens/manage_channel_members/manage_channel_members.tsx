@@ -9,20 +9,24 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import {fetchChannelMemberships} from '@actions/remote/channel';
 import {fetchUsersByIds, searchProfiles} from '@actions/remote/user';
 import {PER_PAGE_DEFAULT} from '@client/rest/constants';
+import AlertBanner from '@components/alert_banner';
 import Search from '@components/search';
 import UserList from '@components/user_list';
 import {Events, General, Screens} from '@constants';
 import {useServerUrl} from '@context/server';
 import {useTheme} from '@context/theme';
+import DatabaseManager from '@database/manager';
 import useAndroidHardwareBackHandler from '@hooks/android_back_handler';
 import useNavButtonPressed from '@hooks/navigation_button_pressed';
 import SecurityManager from '@managers/security_manager';
+import {getChannelById} from '@queries/servers/channel';
 import {openAsBottomSheet, popTopScreen, setButtons} from '@screens/navigation';
 import NavigationStore from '@store/navigation_store';
 import {showRemoveChannelUserSnackbar} from '@utils/snack_bar';
 import {changeOpacity, getKeyboardAppearanceFromTheme} from '@utils/theme';
 import {displayUsername, filterProfilesMatchingTerm} from '@utils/user';
 
+import type ChannelModel from '@typings/database/models/servers/channel';
 import type {AvailableScreens} from '@typings/screens/navigation';
 
 type Props = {
@@ -33,6 +37,10 @@ type Props = {
     currentUserId: string;
     tutorialWatched: boolean;
     teammateDisplayNameSetting: string;
+
+    // Optional props for the alert banner (for backward compatibility)
+    channelRestricted?: boolean;
+    channelTags?: string[];
 }
 
 const styles = StyleSheet.create({
@@ -78,6 +86,8 @@ export default function ManageChannelMembers({
     currentUserId,
     tutorialWatched,
     teammateDisplayNameSetting,
+    channelRestricted,
+    channelTags = ['Confidential', 'Dragon Spacecraft', 'Black Phoenix'],
 }: Props) {
     const serverUrl = useServerUrl();
     const theme = useTheme();
@@ -87,6 +97,7 @@ export default function ManageChannelMembers({
     const mounted = useRef(false);
     const hasMoreProfiles = useRef(true);
     const pageRef = useRef(0);
+    const [channel, setChannel] = useState<ChannelModel | null>(null);
 
     const [isManageMode, setIsManageMode] = useState(false);
     const [profiles, setProfiles] = useState<UserProfile[]>(EMPTY);
@@ -268,6 +279,17 @@ export default function ManageChannelMembers({
         mounted.current = true;
         getFetchChannelMembers();
 
+        // Fetch channel data to get policy_enforced
+        const fetchChannel = async () => {
+            const {database} = DatabaseManager.getServerDatabaseAndOperator(serverUrl);
+            const channelModel = await getChannelById(database, channelId);
+            if (channelModel) {
+                setChannel(channelModel);
+            }
+        };
+
+        fetchChannel();
+
         return () => {
             mounted.current = false;
         };
@@ -294,6 +316,23 @@ export default function ManageChannelMembers({
             testID='manage_members.screen'
             nativeID={SecurityManager.getShieldScreenId(componentId)}
         >
+            {/* Show banner if channelRestricted is explicitly true (for backward compatibility)
+                or if the channel has policy_enforced=true */}
+            {(channelRestricted === true || channel?.policyEnforced === true) && (
+                <AlertBanner
+                    type='info'
+                    message={formatMessage({
+                        id: 'channel.policy_enforced.title',
+                        defaultMessage: 'Channel access is restricted by user attributes',
+                    })}
+                    description={formatMessage({
+                        id: 'channel.policy_enforced.description',
+                        defaultMessage: 'Only people who match the specified access rules can be selected and added to this channel.',
+                    })}
+                    tags={channelTags}
+                    testID='manage_members.alert_banner'
+                />
+            )}
             <View style={styles.searchBar}>
                 <Search
                     autoCapitalize='none'
