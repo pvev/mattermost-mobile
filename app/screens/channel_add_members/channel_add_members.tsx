@@ -8,6 +8,7 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 
 import {addMembersToChannel} from '@actions/remote/channel';
 import {fetchProfilesNotInChannel, searchProfiles} from '@actions/remote/user';
+import AlertBanner from '@components/alert_banner';
 import CompassIcon from '@components/compass_icon';
 import Loading from '@components/loading';
 import Search from '@components/search';
@@ -133,6 +134,7 @@ export default function ChannelAddMembers({
     const [term, setTerm] = useState('');
     const [addingMembers, setAddingMembers] = useState(false);
     const [selectedIds, setSelectedIds] = useState<{[id: string]: UserProfile}>({});
+    const [showBanner, setShowBanner] = useState(true);
 
     const clearSearch = useCallback(() => {
         setTerm('');
@@ -258,6 +260,23 @@ export default function ChannelAddMembers({
             edges={['top', 'left', 'right']}
             nativeID={SecurityManager.getShieldScreenId(componentId)}
         >
+            {showBanner && channel?.policyEnforced && (
+                <AlertBanner
+                    type='info'
+                    message={formatMessage({
+                        id: 'channel.policy_enforced.title',
+                        defaultMessage: 'Channel access is restricted by user attributes',
+                    })}
+                    description={formatMessage({
+                        id: 'channel.policy_enforced.description',
+                        defaultMessage: 'Only people who match the specified access rules can be selected and added to this channel.',
+                    })}
+                    tags={['Confidential', 'Dragon Spacecraft', 'Black Phoenix']}
+                    isDismissable={true}
+                    onDismiss={() => setShowBanner(false)}
+                    testID={`${TEST_ID}.alert_banner`}
+                />
+            )}
             <View style={style.searchBar}>
                 <Search
                     testID={`${TEST_ID}.search_bar`}
@@ -295,4 +314,3 @@ export default function ChannelAddMembers({
         </SafeAreaView>
     );
 }
-
