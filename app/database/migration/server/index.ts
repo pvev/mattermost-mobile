@@ -12,6 +12,17 @@ const {CHANNEL_BOOKMARK, CHANNEL_INFO, DRAFT, POST, CHANNEL, CUSTOM_PROFILE_ATTR
 
 export default schemaMigrations({migrations: [
     {
+        toVersion: 10,
+        steps: [
+            addColumns({
+                table: CHANNEL,
+                columns: [
+                    {name: 'policy_enforced', type: 'boolean', isOptional: true},
+                ],
+            }),
+        ],
+    },
+    {
         toVersion: 9,
         steps: [
             createTable({
