@@ -17,6 +17,7 @@ import ServerUserList from '@components/server_user_list';
 import {General} from '@constants';
 import {useServerUrl} from '@context/server';
 import {useTheme} from '@context/theme';
+import {useAccessControlAttributes} from '@hooks/access_control_attributes';
 import useAndroidHardwareBackHandler from '@hooks/android_back_handler';
 import {useKeyboardOverlap} from '@hooks/device';
 import useNavButtonPressed from '@hooks/navigation_button_pressed';
@@ -136,6 +137,9 @@ export default function ChannelAddMembers({
     const [selectedIds, setSelectedIds] = useState<{[id: string]: UserProfile}>({});
     const [showBanner, setShowBanner] = useState(true);
 
+    // Use the hook to fetch access control attributes
+    const {attributeTags} = useAccessControlAttributes('channel', channel?.id, channel?.policyEnforced);
+
     const clearSearch = useCallback(() => {
         setTerm('');
     }, []);
@@ -241,7 +245,7 @@ export default function ChannelAddMembers({
 
     useEffect(() => {
         updateNavigationButtons();
-    }, [updateNavigationButtons]);
+    }, [updateNavigationButtons, channel, serverUrl]);
 
     if (addingMembers) {
         return (
@@ -271,7 +275,7 @@ export default function ChannelAddMembers({
                         id: 'channel.policy_enforced.description',
                         defaultMessage: 'Only people who match the specified access rules can be selected and added to this channel.',
                     })}
-                    tags={['Confidential', 'Dragon Spacecraft', 'Black Phoenix']}
+                    tags={attributeTags.length > 0 ? attributeTags : undefined}
                     isDismissable={true}
                     onDismiss={() => setShowBanner(false)}
                     testID={`${TEST_ID}.alert_banner`}
