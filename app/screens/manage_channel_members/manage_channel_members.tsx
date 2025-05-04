@@ -16,6 +16,7 @@ import {Events, General, Screens} from '@constants';
 import {useServerUrl} from '@context/server';
 import {useTheme} from '@context/theme';
 import DatabaseManager from '@database/manager';
+import {useAccessControlAttributes} from '@hooks/access_control_attributes';
 import useAndroidHardwareBackHandler from '@hooks/android_back_handler';
 import useNavButtonPressed from '@hooks/navigation_button_pressed';
 import SecurityManager from '@managers/security_manager';
@@ -87,7 +88,6 @@ export default function ManageChannelMembers({
     tutorialWatched,
     teammateDisplayNameSetting,
     channelRestricted,
-    channelTags = ['Confidential', 'Dragon Spacecraft', 'Black Phoenix'],
 }: Props) {
     const serverUrl = useServerUrl();
     const theme = useTheme();
@@ -98,6 +98,9 @@ export default function ManageChannelMembers({
     const hasMoreProfiles = useRef(true);
     const pageRef = useRef(0);
     const [channel, setChannel] = useState<ChannelModel | null>(null);
+
+    // Use the hook to fetch access control attributes
+    const {attributeTags} = useAccessControlAttributes('channel', channelId, channel?.policyEnforced);
 
     const [isManageMode, setIsManageMode] = useState(false);
     const [profiles, setProfiles] = useState<UserProfile[]>(EMPTY);
@@ -329,7 +332,7 @@ export default function ManageChannelMembers({
                         id: 'channel.policy_enforced.description',
                         defaultMessage: 'Only people who match the specified access rules can be selected and added to this channel.',
                     })}
-                    tags={channelTags}
+                    tags={attributeTags.length > 0 ? attributeTags : undefined}
                     testID='manage_members.alert_banner'
                 />
             )}
