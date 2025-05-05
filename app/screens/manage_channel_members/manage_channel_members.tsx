@@ -15,12 +15,10 @@ import UserList from '@components/user_list';
 import {Events, General, Screens} from '@constants';
 import {useServerUrl} from '@context/server';
 import {useTheme} from '@context/theme';
-import DatabaseManager from '@database/manager';
 import {useAccessControlAttributes} from '@hooks/access_control_attributes';
 import useAndroidHardwareBackHandler from '@hooks/android_back_handler';
 import useNavButtonPressed from '@hooks/navigation_button_pressed';
 import SecurityManager from '@managers/security_manager';
-import {getChannelById} from '@queries/servers/channel';
 import {openAsBottomSheet, popTopScreen, setButtons} from '@screens/navigation';
 import NavigationStore from '@store/navigation_store';
 import {showRemoveChannelUserSnackbar} from '@utils/snack_bar';
@@ -41,7 +39,7 @@ type Props = {
 
     // Optional props for the alert banner (for backward compatibility)
     channelRestricted?: boolean;
-    channelTags?: string[];
+    channel?: ChannelModel;
 }
 
 const styles = StyleSheet.create({
@@ -88,6 +86,7 @@ export default function ManageChannelMembers({
     tutorialWatched,
     teammateDisplayNameSetting,
     channelRestricted,
+    channel: channelProp,
 }: Props) {
     const serverUrl = useServerUrl();
     const theme = useTheme();
@@ -97,10 +96,9 @@ export default function ManageChannelMembers({
     const mounted = useRef(false);
     const hasMoreProfiles = useRef(true);
     const pageRef = useRef(0);
-    const [channel, setChannel] = useState<ChannelModel | null>(null);
 
     // Use the hook to fetch access control attributes
-    const {attributeTags} = useAccessControlAttributes('channel', channelId, channel?.policyEnforced);
+    const {attributeTags} = useAccessControlAttributes('channel', channelId, channelProp?.policyEnforced);
 
     const [isManageMode, setIsManageMode] = useState(false);
     const [profiles, setProfiles] = useState<UserProfile[]>(EMPTY);
@@ -282,17 +280,6 @@ export default function ManageChannelMembers({
         mounted.current = true;
         getFetchChannelMembers();
 
-        // Fetch channel data to get policy_enforced
-        const fetchChannel = async () => {
-            const {database} = DatabaseManager.getServerDatabaseAndOperator(serverUrl);
-            const channelModel = await getChannelById(database, channelId);
-            if (channelModel) {
-                setChannel(channelModel);
-            }
-        };
-
-        fetchChannel();
-
         return () => {
             mounted.current = false;
         };
@@ -321,7 +308,7 @@ export default function ManageChannelMembers({
         >
             {/* Show banner if channelRestricted is explicitly true (for backward compatibility)
                 or if the channel has policy_enforced=true */}
-            {(channelRestricted === true || channel?.policyEnforced === true) && (
+            {(channelRestricted === true || channelProp?.policyEnforced === true) && (
                 <AlertBanner
                     type='info'
                     message={formatMessage({
