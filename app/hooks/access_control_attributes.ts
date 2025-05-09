@@ -6,6 +6,16 @@ import {useCallback, useEffect, useRef, useState} from 'react';
 import {fetchChannelAccessControlAttributes} from '@actions/remote/channel_access_control_attributes';
 import {useServerUrl} from '@context/server';
 
+// Module-level cache for access control attributes
+// The cache stores data with a timestamp to implement a TTL (time-to-live)
+const attributesCache: Record<string, {
+    data: Record<string, string[]>;
+    timestamp: number;
+}> = {};
+
+// Cache TTL in milliseconds (5 minutes)
+const CACHE_TTL = 5 * 60 * 1000;
+
 /**
  * A hook for fetching access control attributes for a channel.
  *
@@ -34,7 +44,29 @@ export const useAccessControlAttributes = (
         };
     }, []);
 
-    const fetchAttributes = useCallback(async () => {
+    // Helper function to process attribute data and extract tags
+    const processAttributeData = useCallback((data: Record<string, string[]> | undefined) => {
+        if (!data || typeof data !== 'object') {
+            return [];
+        }
+
+        const tags: string[] = [];
+
+        // Process each entry in the attributes object
+        for (const values of Object.values(data)) {
+            if (Array.isArray(values)) {
+                for (const value of values) {
+                    if (value !== undefined && value !== null) {
+                        tags.push(`${value}`);
+                    }
+                }
+            }
+        }
+
+        return tags;
+    }, []);
+
+    const fetchAttributes = useCallback(async (forceRefresh = false) => {
         if (!entityId || !hasPolicyEnforced) {
             return;
         }
@@ -43,29 +75,36 @@ export const useAccessControlAttributes = (
         setError(null);
 
         try {
+            // Check cache first
+            const cacheKey = `${serverUrl}:${entityType}:${entityId}`;
+            const cachedEntry = attributesCache[cacheKey];
+            const now = Date.now();
+
+            // Use cache if it exists and is not too old and forceRefresh is false
+            if (!forceRefresh && cachedEntry && (now - cachedEntry.timestamp < CACHE_TTL)) {
+                const tags = processAttributeData(cachedEntry.data);
+                setAttributeTags(tags);
+                setLoading(false);
+                return;
+            }
+
+            // If no cache or cache expired, fetch from API
             if (entityType === 'channel') {
                 const result = await fetchChannelAccessControlAttributes(serverUrl, entityId);
 
                 if (isMounted.current) {
-                    const tags: string[] = [];
-
-                    // Process attributes into tags
                     if (result?.attributes && typeof result.attributes === 'object') {
-                        // Extract values from attributes
-                        const processValues = (values: any) => {
-                            if (Array.isArray(values)) {
-                                values.forEach((value) => {
-                                    if (value !== undefined && value !== null) {
-                                        tags.push(`${value}`);
-                                    }
-                                });
-                            }
+                        // Store in cache
+                        attributesCache[cacheKey] = {
+                            data: result.attributes,
+                            timestamp: now,
                         };
 
-                        // Process each entry in the attributes object
-                        Object.values(result.attributes).forEach(processValues);
+                        const tags = processAttributeData(result.attributes);
+                        setAttributeTags(tags);
+                    } else {
+                        setAttributeTags([]);
                     }
-                    setAttributeTags(tags);
                 }
             }
         } catch (err) {
@@ -78,7 +117,7 @@ export const useAccessControlAttributes = (
                 setLoading(false);
             }
         }
-    }, [entityType, entityId, hasPolicyEnforced, serverUrl]);
+    }, [entityType, entityId, hasPolicyEnforced, serverUrl, processAttributeData]);
 
     // Fetch attributes when the component mounts or when dependencies change
     useEffect(() => {
